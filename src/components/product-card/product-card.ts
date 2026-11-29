@@ -10,7 +10,7 @@ import './product-card.css';
 
 export type HeadingLevel = 2 | 3 | 4;
 
-export type CardLayout = 'vertical' | 'horizontal';
+export type CardLayout = 'vertical' | 'horizontal'; // add layout for row in a cart or list of purchased
 
 export interface ProductCardOptions {
   readonly route: Route;
@@ -52,7 +52,7 @@ function createMedia(product: Product, options: ProductCardOptions): HTMLElement
   });
 }
 
-function createTitle(
+export function createTitle(
   product: Product,
   isAvailable: boolean,
   options: ProductCardOptions,
