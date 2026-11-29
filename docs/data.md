@@ -66,14 +66,8 @@ The names follow the place where the image is used in the project, not the usual
 
 All images are stored in `public/assets/images/games/`. Paths start with `/` and are relative to the site root. When the site is deployed under a sub-path (`/berlin-guardians/`), `withBase` and `srcsetWithBase` prepend `import.meta.env.BASE_URL` to them.
 
-### Seeding Firestore
+### Seed data
 
-`scripts/import-games.mjs` writes all games from `scripts/games_firebase_flat.json` to the `product` collection.
+`docs/games_firebase_flat.json` is the source for the `product` collection: the same fields as in the table above, plus `slug`, which becomes the document id. The app does not read this file, the games are loaded from Firestore.
 
-```bash
-npm i --no-save firebase-admin
-node scripts/import-games.mjs --dry   # preview, checks that image files exist
-node scripts/import-games.mjs         # write
-```
-
-It needs `serviceAccountKey.json` in the project root (Firebase Console, Project settings, Service accounts). The key is listed in `.gitignore`: never commit it.
+The file is imported into the database manually with a local one-off script that is not kept in the repository. To change the data, edit the JSON and import it again: documents with the same id are replaced completely.
