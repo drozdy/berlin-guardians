@@ -2,16 +2,16 @@
 export interface productsRecord {
   slug: string;
   name: string;
-  featured: boolean;
-  fullDescription: string;
-  heroImageSrc: string;
-  heroImageSrcset: string;
-  hetoImageAlt: string;
   priceCents: number;
-  shortDescription: string;
-  specsDurationFrom: number;
-  specsDurationTo: number;
-  specsPlayer: string;
-  status: string;
+  heroImageSrc: string;
+  featured?: boolean;
+  fullDescription?: string;
+  heroImageSrcset?: string;
+  heroImageAlt?: string;
+  shortDescription?: string;
+  specsDurationFrom?: number;
+  specsDurationTo?: number;
+  specsPlayer?: string;
+  status?: string;
   url?: string;
 }
