@@ -32,7 +32,7 @@ export interface Product {
   readonly status: ProductStatus;
   readonly isFeatured: boolean; // shown on the home page
   readonly shortDescription: string;
-  readonly cardImage: ProductImage;
+  readonly heroImage: ProductImage; // cover of the catalog card (460×215)
 }
 
 export interface ProductSpecs {
@@ -43,6 +43,7 @@ export interface ProductSpecs {
 
 export interface ProductExtra {
   readonly fullDescription: string;
+  readonly cardImage: ProductImage; // big picture in the dialog (1920×1080)
   readonly specs: ProductSpecs;
 }
 

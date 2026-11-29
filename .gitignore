@@ -12,6 +12,7 @@ dist
 dist-ssr
 coverage
 scripts
+serviceAccountKey.json
 *.local
 
 # Editor directories and files
