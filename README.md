@@ -2,43 +2,47 @@
 
 An online shop for small browser games. Built with vanilla TypeScript and Vite, without frameworks.
 
-Live demo: <https://USER.github.io/berlin-guardians/>
+Live demo: <https://htochko.github.io/berlin-guardians/>
 
 ## Getting started
 
 ```bash
 npm ci
+cp .env.example .env   # then fill in the Firebase values
 npm run dev
 ```
+
+The app reads games from Firestore. All `VITE_FIREBASE_*` variables are listed in `.env.example`.
 
 ## Project structure
 
 ```
 src/
+  api/            Firestore requests and data mappers
   app/            app entry, router, dialog controller
   assets/         static assets used in code
   components/     reusable blocks (header, footer, modal, product card, product grid)
     ui/           small generic elements (badge, button, picture, section header, skip link)
   pages/          one folder per page (home, catalog, profile, 404)
     home/sections/  blocks used only on the home page
+  services/       Firebase setup and auth
   styles/         design tokens and base styles
   types/          types and enums only
   utils/          pure helpers (DOM, URL, formatting)
 tests/            unit tests, same layout as src/
 public/
   assets/images/  game images
-  data/           mock API responses
-docs/             mock data, projects, design
+docs/             design, data description, seed data, projects
 ```
 
 ## Design
 
 Design tokens, components and accessibility rules are described in [docs/design.md](docs/design.md).
 
-## Mock data
+## Data
 
-The catalog uses static JSON files from `public/data/` that mimic API responses.
-See [docs/mock-data.md](docs/mock-data.md) for the data structure.
+Games are stored in Firestore (collection `product`). Each document is flat, and the document id is the game slug.
+See [docs/data.md](docs/data.md) for the fields and image naming.
 
 ## Projects
 
