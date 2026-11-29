@@ -10,7 +10,7 @@ import './product-card.css';
 
 export type HeadingLevel = 2 | 3 | 4;
 
-export type CardLayout = 'vertical' | 'horizontal';
+export type CardLayout = 'vertical' | 'horizontal'; // add layout for row in a cart or list of purchased
 
 export interface ProductCardOptions {
   readonly route: Route;
@@ -19,6 +19,9 @@ export interface ProductCardOptions {
   readonly headingLevel: HeadingLevel;
   readonly layout?: CardLayout;
   readonly imageLoading?: 'lazy' | 'eager';
+
+  // (e.g. ?page=2): kept when the dialog closes
+  readonly pageQuery?: URLSearchParams;
 }
 
 const HEADING_TAGS: Readonly<Record<HeadingLevel, 'h2' | 'h3' | 'h4'>> = {
@@ -49,7 +52,7 @@ function createMedia(product: Product, options: ProductCardOptions): HTMLElement
   });
 }
 
-function createTitle(
+export function createTitle(
   product: Product,
   isAvailable: boolean,
   options: ProductCardOptions,
@@ -59,7 +62,7 @@ function createTitle(
         className: 'product-card__link',
         text: product.name,
         attributes: {
-          href: getProductHref(product.slug, options.route),
+          href: getProductHref(product.slug, options.route, options.pageQuery),
           'aria-describedby': getMetaId(product),
         },
       })
