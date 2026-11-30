@@ -106,7 +106,7 @@ export function createProductDetails(
   return createElement('article', {
     className: 'product-details',
     children: [
-      createPicture(product.heroImage, {
+      createPicture(product.cardImage, {
         className: 'product-details__picture',
         imageClassName: 'product-details__image',
         loading: 'eager',
