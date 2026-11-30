@@ -52,6 +52,7 @@
   .developer-cta {
     flex-direction: row;
     align-items: center;
+    gap: var(--size-3);
   }
 
   .developer-cta__picture {
@@ -61,5 +62,12 @@
   .developer-cta .btn {
     width: auto;
     flex: none;
+  }
+}
+
+@media (min-width: 60em) {
+  .developer-cta {
+    gap: var(--size-4);
+    padding: var(--size-4);
   }
 }
