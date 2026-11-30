@@ -28,26 +28,36 @@
   }
 }
 
+/* Shared left column layout across row lists (tokens and cart items) */
 .row-list__left {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--size-2);
   min-width: 0;
 }
 
-.row-list__thumb {
+@media (min-width: 60em) {
+  .row-list__left {
+    flex: 0 0 15rem;
+  }
+}
+
+img.row-list__thumb {
+  flex: 0 0 auto;
   flex-shrink: 0;
-  width: 4rem; /* 64px */
-  height: 4rem; /* 64px */
+  width: var(--size-8);
+  height: var(--size-8);
   object-fit: cover;
   border-radius: var(--corner-small);
 }
 
 .row-list__title {
-  font-family: var(--inter);
-  font-size: var(--body-large);
-  font-weight: var(--weight-medium);
-  color: var(--on-bg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
 }
 
 .row-list__middle {
