@@ -110,6 +110,7 @@ Text needs 4.5:1, borders and icons that identify a control need 3:1.
 | footer                | `--on-bg-footer` on `--bg-footer`, `--bg-footer-low`                                                        |
 | borders               | `--outline` for controls; `--outline-variant` is decoration only                                            |
 | focus                 | `--focus-ring` on `--bg`, `--surface`, `--surface-low`                                                      |
+| category badge        | `--category-*-fg` on `color-mix(in srgb, <same fg> 15%, var(--surface))`                                    |
 
 Never: text under 14px, text over a photo without `--overlay`,
 dimming text with `opacity` (dim only images), hover that only changes color.
