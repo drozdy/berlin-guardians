@@ -153,7 +153,19 @@ h4 {
   margin-block-end: var(--space-section-heading);
   padding-inline-start: var(--size-2);
   border-inline-start: var(--size-05) solid var(--primary);
-  font-size: var(--headline-large);
+  font-size: var(--headline-small); /* 24px on phones: smaller than the 28px h1 */
+}
+
+@media (min-width: 37.5em) {
+  .section__title {
+    font-size: var(--headline-medium); /* 28px */
+  }
+}
+
+@media (min-width: 60em) {
+  .section__title {
+    font-size: var(--headline-large); /* 36px, as before */
+  }
 }
 
 /* ---------- forms ---------- */
