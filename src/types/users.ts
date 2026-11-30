@@ -14,6 +14,7 @@ export interface UsersRecord {
   linkedin_link?: string | null;
   github_link?: string | null;
   discord_link?: string | null;
+  contributions?: string | null;
 }
 
 export type RawUserProfile = Partial<UsersRecord> & {

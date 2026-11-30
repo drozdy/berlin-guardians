@@ -1,9 +1,10 @@
 // src/pages/home/sections/about.s
 import { createSectionHeader } from '../../../components/ui/section-header/section-header';
-import type { UsersRecord } from '../../../types/users';
 import { createElement } from '../../../utils/dom';
 import { createContributorsList } from './../../../components/contributors/contributors';
 import { ABOUT_CONTENT } from '../../../constants/about';
+import { fetchContributors } from '../../../api/contributors-api';
+import { FALLBACK_CONTRIBUTORS } from '../../../constants/about';
 import './about.css';
 
 export function createAboutSection(): HTMLElement {
@@ -21,28 +22,7 @@ export function createAboutSection(): HTMLElement {
     ],
   });
 
-  // instead contributors
-  // to load data Firestore but data below steel can stay as fallback
-  const contributors: Array<Partial<UsersRecord>> = [
-    {
-      username: `YaroslavaGD`,
-      logo_img: `frontront-end-contributor.png`,
-      full_name: `Yaroslava`,
-      bio: `Frontend | Game Developer`,
-      linkedin_link: `https://www.linkedin.com/in/yaroslava-hryzadubova-7725a4147/`,
-      github_link: `https://github.com/yaroslavagd`,
-      discord_link: `https://discord.com/channels/@me/1570529260131721286`,
-    },
-    {
-      username: `htochko`,
-      logo_img: `full-stack-contributor.png`,
-      full_name: `Helen`,
-      bio: `Fullstack Developer`,
-      linkedin_link: `https://www.linkedin.com/in/htochko-webdev/`,
-      github_link: `https://github.com/htochko`,
-      discord_link: `https://discord.com/users/1052706421684322356`,
-    },
-  ];
+  let list: HTMLElement = createContributorsList(FALLBACK_CONTRIBUTORS);
 
   const teamBlock = createElement('div', {
     className: 'about-section__team',
@@ -51,9 +31,22 @@ export function createAboutSection(): HTMLElement {
         className: 'about-section__team-title',
         text: ABOUT_CONTENT.teamBlockTitle,
       }),
-      createContributorsList(contributors),
+      list,
     ],
   });
+
+  fetchContributors()
+    .then((contributors) => {
+      if (contributors.length === 0) {
+        return;
+      }
+      const next: HTMLElement = createContributorsList(contributors);
+      list.replaceWith(next);
+      list = next;
+    })
+    .catch((error: unknown): void => {
+      console.error('Failed to load contributors:', error);
+    });
 
   const container = createElement('div', {
     className: 'about-section__container',

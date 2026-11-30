@@ -15,6 +15,9 @@ export interface ButtonOptions {
   readonly icon?: Element;
   readonly disabled?: boolean;
   readonly onClick?: () => void;
+
+  // link to another site: opens in a new tab and says so to screen readers
+  readonly external?: boolean;
 }
 
 function getClassName(variant: ButtonVariant, size: ButtonSize): string {
@@ -27,7 +30,12 @@ function createContent(options: ButtonOptions, size: ButtonSize): (Element | str
       ? createElement('span', { className: 'visually-hidden', text: options.text })
       : options.text;
 
-  return options.icon ? [options.icon, label] : [label];
+  const externalHint: Element[] =
+    options.external === true
+      ? [createElement('span', { className: 'visually-hidden', text: ' (opens in a new tab)' })]
+      : [];
+
+  return options.icon ? [options.icon, label, ...externalHint] : [label, ...externalHint];
 }
 
 export function createButton(options: ButtonOptions & { readonly href: string }): HTMLAnchorElement;
@@ -41,7 +49,14 @@ export function createButton(options: ButtonOptions): HTMLButtonElement | HTMLAn
   const children: (Element | string)[] = createContent(options, size);
 
   if (options.href !== undefined) {
-    return createElement('a', { className, attributes: { href: options.href }, children });
+    return createElement('a', {
+      className,
+      attributes: {
+        href: options.href,
+        ...(options.external === true && { target: '_blank', rel: 'noopener noreferrer' }),
+      },
+      children,
+    });
   }
 
   const button: HTMLButtonElement = createElement('button', {
