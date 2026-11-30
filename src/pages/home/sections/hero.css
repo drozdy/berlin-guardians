@@ -54,7 +54,6 @@
   align-items: flex-start;
   gap: var(--size-2);
   max-width: none;
-  padding: calc(var(--size-3) - var(--border-width));
 }
 
 @media (min-width: 37.5em) {
@@ -67,8 +66,8 @@
 @media (min-width: 60em) {
   .hero__card {
     gap: var(--size-3);
-    max-width: 40rem; /* 640px */
-    padding: var(--size-6);
+    max-width: calc(var(--size-8) * 12); /* 768px */
+    padding: 0;
   }
 }
 
@@ -76,9 +75,16 @@
   margin: 0;
   color: var(--primary);
   font-family: var(--inter);
-  font-size: var(--display-medium);
+  font-size: var(--headline-medium);
   font-weight: var(--weight-bold);
   line-height: var(--line-height-tight);
+  text-wrap: balance;
+}
+
+@media (min-width: 37.5em) {
+  .hero__title {
+    font-size: var(--display-medium); /* 40px */
+  }
 }
 
 @media (min-width: 60em) {
