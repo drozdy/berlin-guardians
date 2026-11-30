@@ -1,13 +1,16 @@
+// src/app/dialog-controller.ts
 import type { ModalDialog } from '../components/modal/modal';
 import { DialogParameter, type OpenDialog } from '../types/routes';
-import type { Router } from './router';
+import { Router } from './router';
 import { createAuthForm } from '../components/auth-form/auth-form';
 import { AuthMode } from '../types/auth';
 import { loginWithEmail, registerWithEmail, formatAuthError } from '../services/auth';
-
+import { cartService } from '../services/cart';
+import { getFirebaseAuth } from '../services/firebase';
 import {
   createProductDetails,
   getDialogState,
+  type ProductDialogState,
 } from '../components/product-details/product-details';
 import type { ProductDetails } from '../types/product';
 import { fetchProductDetails } from '../api/products-api';
@@ -50,12 +53,58 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
     modal.content.replaceChildren(createElement('p', { text, attributes: { role: 'status' } }));
   };
 
-  // returns a cancel function
+  const openAuthInUrl = (mode: AuthMode): void => {
+    const params = new URLSearchParams();
+    params.set(DialogParameter.Auth, mode);
+    router.navigate({ path: router.location.path, query: params });
+  };
+
+  // Returns a cancel function
   const loadProduct = (slug: string): (() => void) => {
     const controller: AbortController = new AbortController();
 
     modal.setTitle('Loading…');
     showMessage('Loading…');
+
+    const renderDetails = (product: ProductDetails, state: ProductDialogState): void => {
+      modal.content.replaceChildren(
+        createProductDetails(product, state, {
+          onLoginRequired: (): void => {
+            // Open auth modal while keeping context clear for unauthenticated users
+            openAuthInUrl(AuthMode.Login);
+          },
+          onAddToCart: async (item): Promise<void> => {
+            const uid = getFirebaseAuth().currentUser?.uid;
+            if (!uid) {
+              // Switch to explicit login prompt instead of silently closing/redirecting
+              renderDetails(item, 'auth-required');
+              return;
+            }
+
+            // Disable the button and show progress while saving to Firestore
+            renderDetails(item, 'processing');
+
+            try {
+              await cartService.addItem(uid, item.slug, 1);
+              if (controller.signal.aborted) {
+                return;
+              }
+
+              // Switch to the cart link once persisted
+              renderDetails(item, 'in-cart');
+            } catch (error: unknown) {
+              if (controller.signal.aborted) {
+                return;
+              }
+              console.error(error);
+
+              // Restore the default action so the user can retry
+              renderDetails(item, 'default');
+            }
+          },
+        }),
+      );
+    };
 
     fetchProductDetails(slug, controller.signal)
       .then((product: ProductDetails): void => {
@@ -64,9 +113,7 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
         }
         modal.setTitle(product.name);
         // TODO: replace false with the real cart check
-        modal.content.replaceChildren(
-          createProductDetails(product, getDialogState(product, false)),
-        );
+        renderDetails(product, getDialogState(product, false));
       })
       .catch((error: unknown): void => {
         if (controller.signal.aborted) {
@@ -119,15 +166,13 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
     modal.content.replaceChildren();
 
     if (dialog.parameter === DialogParameter.Auth) {
-      // render registration/login form here (dialog.mode)
+      // Render registration/login form here (dialog.mode)
       const mode: AuthMode = dialog.mode === AuthMode.Register ? AuthMode.Register : AuthMode.Login;
 
       const authForm = createAuthForm({
         mode,
         onSwitchMode: (nextMode: AuthMode): void => {
-          const nextQuery = new URLSearchParams(router.location.query);
-          nextQuery.set(DialogParameter.Auth, nextMode);
-          router.navigate({ path: router.location.path, query: nextQuery });
+          openAuthInUrl(nextMode);
         },
         onSubmit: async (credentials): Promise<void> => {
           authForm.setError('');
@@ -144,7 +189,7 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
               await loginWithEmail(credentials.email, credentials.password);
             }
 
-            // on success
+            // Close dialog query params after authentication succeeds
             closeDialogInUrl();
           } catch (error: unknown) {
             authForm.setError(formatAuthError(error));
@@ -155,7 +200,7 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
       });
       modal.content.append(authForm.element);
     } else if (dialog.parameter === DialogParameter.Product) {
-      // render Product card here (dialog.slug)
+      // Render product card here (dialog.slug)
       cancelProductLoad = loadProduct(dialog.slug);
     }
 

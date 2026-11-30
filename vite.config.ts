@@ -1,4 +1,6 @@
-import { defineConfig, type ConfigEnv, type UserConfig } from 'vite';
+// vite.config.ts
+import { defineConfig, type ConfigEnv } from 'vitest/config';
+import { type UserConfig } from 'vite';
 
 export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
   const isDevelopment: boolean = mode === 'development';
@@ -8,6 +10,9 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
     build: {
       sourcemap: isDevelopment,
       minify: !isDevelopment,
+    },
+    test: {
+      environment: 'jsdom',
     },
   };
 });
