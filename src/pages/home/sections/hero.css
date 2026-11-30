@@ -2,7 +2,7 @@
   position: relative;
   overflow: hidden;
   background-color: color-mix(in srgb, var(--bg-footer) 65%, var(--bg));
-  background-image: url('../../../assets/images/hero_alternative.jpeg');
+  background-image: url('/assets/images/hero_alternative.webp');
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
