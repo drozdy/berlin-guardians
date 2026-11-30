@@ -2,6 +2,7 @@
 import type { UsersRecord } from '../../types/users';
 import { createElement } from '../../utils/dom';
 import { withBase } from '../../utils/url';
+import { createBadge } from '../ui/badge/badge';
 import { SOCIAL_ICON_SRCS, FALLBACK_AVATAR_SRC } from '../ui/icon/icon';
 
 export interface SocialIconSources {
@@ -26,14 +27,11 @@ function buildSocialItems(user: Partial<UsersRecord>, icons: SocialIconSources):
   return candidates.filter((item): item is SocialItem => Boolean(item.url && item.url.trim()));
 }
 
-function createSocialLink(social: SocialItem): HTMLLIElement {
-  const icon = createElement('img', {
+function createSocialLink(social: SocialItem, displayName: string): HTMLLIElement {
+  // the icon is a mask: it takes the link color, so it can turn --primary on hover
+  const icon = createElement('span', {
     className: 'contributor-card__social-icon',
-    attributes: {
-      src: social.iconSrc,
-      alt: '',
-      'aria-hidden': 'true',
-    },
+    attributes: { 'aria-hidden': 'true', style: `--icon: url("${social.iconSrc}")` },
   });
 
   const anchor = createElement('a', {
@@ -42,7 +40,7 @@ function createSocialLink(social: SocialItem): HTMLLIElement {
       href: social.url,
       target: '_blank',
       rel: 'noopener noreferrer',
-      'aria-label': social.label,
+      'aria-label': `${displayName} on ${social.label} (opens in a new tab)`,
     },
     children: [icon],
   });
@@ -51,10 +49,27 @@ function createSocialLink(social: SocialItem): HTMLLIElement {
     children: [anchor],
   });
 }
+export function parseContributions(value?: string | null): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item: string): string => item.trim())
+    .filter((item: string): boolean => item !== '');
+}
+
+function createContributions(displayName: string, items: readonly string[]): HTMLUListElement {
+  return createElement('ul', {
+    className: 'contributor-card__contributions',
+    attributes: { role: 'list', 'aria-label': `${displayName}'s contributions` },
+    children: items.map((item: string): HTMLLIElement =>
+      createElement('li', { children: [createBadge(item, 'meta')] }),
+    ),
+  });
+}
 
 export function createContributorCard(user: Partial<UsersRecord>): HTMLLIElement {
-  const displayName = user.full_name?.trim() || user.username || 'Anounymous Contributor';
+  const displayName = user.full_name?.trim() || user.username || 'Anonymous Contributor';
   const socials = buildSocialItems(user, SOCIAL_ICON_SRCS);
+  const contributions: string[] = parseContributions(user.contributions);
 
   const avatar = createElement('img', {
     className: 'contributor-card__avatar',
@@ -62,7 +77,7 @@ export function createContributorCard(user: Partial<UsersRecord>): HTMLLIElement
       src: user.logo_img?.trim()
         ? withBase(`assets/images/contributors/${user.logo_img}`)
         : FALLBACK_AVATAR_SRC,
-      alt: displayName,
+      alt: '',
     },
   });
 
@@ -82,12 +97,18 @@ export function createContributorCard(user: Partial<UsersRecord>): HTMLLIElement
     );
   }
 
+  if (contributions.length > 0) {
+    bodyChildren.push(createContributions(displayName, contributions));
+  }
+
   if (socials.length > 0) {
     bodyChildren.push(
       createElement('ul', {
         className: 'contributor-card__socials',
-        attributes: { 'aria-label': `${displayName} social links` },
-        children: socials.map(createSocialLink),
+        attributes: { role: 'list', 'aria-label': `${displayName} social links` },
+        children: socials.map((social: SocialItem): HTMLLIElement =>
+          createSocialLink(social, displayName),
+        ),
       }),
     );
   }
