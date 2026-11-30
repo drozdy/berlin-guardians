@@ -21,7 +21,7 @@ const IMAGE_SIZE: Readonly<Record<ImageKind, { readonly width: number; readonly 
     card: { width: 1920, height: 1080 }, // picture in the product dialog
   };
 
-function createImage(slug: string, kind: ImageKind, alt: string): ProductImage {
+export function createImage(slug: string, kind: ImageKind, alt: string): ProductImage {
   const path = `/assets/images/games/${slug}-${kind}`;
 
   return {
