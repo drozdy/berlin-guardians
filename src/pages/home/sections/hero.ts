@@ -12,11 +12,7 @@ function createDescription(): HTMLParagraphElement {
     className: 'hero__description',
     children: [
       createElement('span', {
-        className: 'hero__description-text hero__description-text--full',
-        text: HERO_CONTENT.description,
-      }),
-      createElement('span', {
-        className: 'hero__description-text hero__description-text--short',
+        className: 'hero__description-text',
         text: HERO_CONTENT.description,
       }),
     ],
