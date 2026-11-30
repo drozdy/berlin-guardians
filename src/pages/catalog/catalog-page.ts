@@ -13,6 +13,7 @@ import {
   createGenreFilter,
   type GenreFilterItem,
 } from '../../components/genre-filter/genre-filter';
+import { createProductCardSkeleton } from '../../components/product-card/product-card-skeleton';
 
 const PAGE_SIZE = 8;
 const EAGER_IMAGES = 4; // first items download immediately
@@ -70,6 +71,25 @@ function createMessage(text: string, role: 'status' | 'alert'): HTMLElement {
   });
 }
 
+function createLoadingPlaceholder(): HTMLElement[] {
+  const grid: HTMLElement = createCardGrid(
+    Array.from({ length: PAGE_SIZE }, (): CardGridItem => ({
+      element: createProductCardSkeleton(),
+    })),
+  );
+  // the <li> wrappers would still be read as an empty list
+  grid.setAttribute('aria-hidden', 'true');
+
+  return [
+    createElement('p', {
+      className: 'visually-hidden',
+      text: 'Loading games...',
+      attributes: { role: 'status' },
+    }),
+    grid,
+  ];
+}
+
 export function renderCatalogPage(location: AppLocation): PageView {
   let isDestroyed = false;
   let products: readonly Product[] | undefined;
@@ -84,8 +104,15 @@ export function renderCatalogPage(location: AppLocation): PageView {
 
   const results: HTMLElement = createElement('div', {
     className: 'catalog-page__results',
-    children: [createMessage('Loading games...', 'status')],
+    attributes: { 'aria-busy': 'true' },
+    children: createLoadingPlaceholder(),
   });
+
+  // every replacement of the content ends the loading state
+  const showResults = (...nodes: HTMLElement[]): void => {
+    results.setAttribute('aria-busy', 'false');
+    results.replaceChildren(...nodes);
+  };
 
   const render = (): void => {
     if (products === undefined) {
@@ -93,7 +120,7 @@ export function renderCatalogPage(location: AppLocation): PageView {
     }
 
     if (products.length === 0) {
-      results.replaceChildren(createMessage('No games yet. Check back soon!', 'status'));
+      showResults(createMessage('No games yet. Check back soon!', 'status'));
       return;
     }
 
@@ -101,7 +128,7 @@ export function renderCatalogPage(location: AppLocation): PageView {
     const filtered: readonly Product[] = filterByCategory(products, currentCategory);
 
     if (filtered.length === 0) {
-      results.replaceChildren(genreFilter, createMessage('No games in this genre yet.', 'status'));
+      showResults(genreFilter, createMessage('No games in this genre yet.', 'status'));
       return;
     }
 
@@ -124,7 +151,7 @@ export function renderCatalogPage(location: AppLocation): PageView {
           ]
         : [];
 
-    results.replaceChildren(genreFilter, grid, ...pagination);
+    showResults(genreFilter, grid, ...pagination);
   };
 
   fetchAllProducts()
@@ -142,9 +169,7 @@ export function renderCatalogPage(location: AppLocation): PageView {
       }
 
       console.error(error);
-      results.replaceChildren(
-        createMessage('Failed to load the games. Please try again later', 'alert'),
-      );
+      showResults(createMessage('Failed to load the games. Please try again later', 'alert'));
     });
 
   return {
@@ -166,8 +191,8 @@ export function renderCatalogPage(location: AppLocation): PageView {
 
       currentPage = nextPage;
       currentCategory = nextCategory;
-      render();
       heading.scrollIntoView({ block: 'start' });
+      render();
     },
 
     destroy: (): void => {

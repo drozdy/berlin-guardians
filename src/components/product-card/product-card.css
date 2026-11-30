@@ -186,9 +186,37 @@
   color: var(--primary);
 }
 
+/* loading placeholder: same size as a card, no hover, no click */
+.product-card--skeleton {
+  pointer-events: none;
+}
+
+.product-card--skeleton .product-card__body {
+  min-height: calc(var(--size-8) * 2 + var(--size-2)); /* about the height of a real card body */
+}
+
+.product-card--skeleton .product-card__body::before {
+  content: '';
+  height: calc(var(--body-large) * var(--line-height-tight) * 2);
+  background: var(--surface-low);
+  border-radius: var(--corner-small);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .product-card:has(.product-card__link:focus-visible) .product-card__arrow {
     transform: translateX(var(--size-05));
+  }
+
+  .product-card--skeleton .product-card__media,
+  .product-card--skeleton .product-card__body {
+    animation: skeleton-pulse calc(var(--duration-medium) * 6) var(--easing-standard) infinite
+      alternate;
+  }
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: var(--opacity-disabled);
   }
 }
 
