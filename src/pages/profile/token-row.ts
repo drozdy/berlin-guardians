@@ -1,7 +1,11 @@
 // src/pages/profile/token-row.ts
 import { createRowList, type RowListItemBase } from '../../components/ui/row-list/row-list';
+import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-dialog';
 import type { CodesRecord } from '../../types/codes';
+import { Route } from '../../types/routes';
 import { createElement } from '../../utils/dom';
+import { getRouteHref } from '../../utils/url';
+import { fakeProducts } from '../cart/cart-page';
 
 export interface GameCodeRowData extends RowListItemBase {
   readonly gameSlug: string;
@@ -118,6 +122,23 @@ function createCodePager(
     events: {
       click: (event) => {
         event.preventDefault();
+        const product = fakeProducts.find((item) => item.name === gameTitle);
+        openWelcomeDialog(
+          {
+            gameTitle,
+            gameUrl: product?.url || getRouteHref(Route.Home),
+            quantity: 1,
+            primaryToken: codes[index].code,
+            chargedAmountLabel: (product?.priceCents || 0).toString(),
+            remainingBalanceLabel: '',
+          },
+          {
+            onOpenProfile: () => {
+              // Navigate to profile route so the user can inspect issued tokens
+              window.location.assign(getRouteHref(Route.Profile));
+            },
+          },
+        );
         void actions.onLaunchGame(codes[index]);
       },
     },

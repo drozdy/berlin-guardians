@@ -3,8 +3,10 @@ import type { PageView } from '../../types/routes';
 import type { productsRecord } from '../../types/products';
 import type { UsersRecord } from '../../types/users';
 import { createElement } from '../../utils/dom';
-import { withBase } from '../../utils/url';
+import { withBase, getRouteHref } from '../../utils/url';
 import { createCartRows, type CartRowData, type CartRowActions } from './cart-row';
+import { Route } from '../../types/routes';
+import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-dialog';
 import './cart-page.css';
 
 export interface CartTileItem {
@@ -19,12 +21,13 @@ export interface CartViewCallbacks {
   readonly onTickets: (slug: string, event?: MouseEvent) => void;
 }
 
-const fakeProducts: readonly productsRecord[] = [
+export const fakeProducts: readonly productsRecord[] = [
   {
     slug: 'memory-game',
     name: 'Memory Game',
     priceCents: 399,
     heroImageSrc: withBase('/assets/images/games/memory-game-card.jpg'),
+    url: 'https://yaroslavagd.github.io/memory-game/',
   },
   {
     slug: 'virtual-music-kit',
@@ -37,6 +40,7 @@ const fakeProducts: readonly productsRecord[] = [
     name: 'Bulls and Cows',
     priceCents: 199,
     heroImageSrc: withBase('/assets/images/games/bulls-and-cows-card.jpg'),
+    url: 'https://yaroslavagd.github.io/bulls-and-cows/',
   },
 ];
 
@@ -146,16 +150,41 @@ export function renderCartPage(
           callbacks.onDecrement(slug, event);
           rerender();
         },
-        onTickets: (slug, event) => {
+        onTickets: (slug) => {
           const target = currentItems.find((item) => item.product.slug === slug);
-          if (target && target.quantity > 0) {
-            const cost = target.product.priceCents * target.quantity;
-            if (currentBalanceCents >= cost) {
-              currentBalanceCents -= cost;
-            }
+          if (!target || target.quantity <= 0) {
+            return;
           }
-          callbacks.onTickets(slug, event);
-          rerender();
+
+          const quantity = target.quantity;
+          const costCents = target.product.priceCents * quantity;
+          const canAfford = currentBalanceCents >= costCents;
+
+          if (canAfford) {
+            currentBalanceCents -= costCents;
+          }
+
+          // Generate placeholder session tokens per ticket until Firestore/JWT service is wired
+          const issuedTokens = Array.from({ length: quantity }, (_, idx) => {
+            return `session_${target.product.slug}_${idx + 1}`;
+          });
+
+          openWelcomeDialog(
+            {
+              gameTitle: target.product.name || slug,
+              gameUrl: target.product.url ?? null,
+              quantity,
+              primaryToken: issuedTokens[0] ?? '',
+              chargedAmountLabel: `EUR ${(costCents / 100).toFixed(2)}`,
+              remainingBalanceLabel: `EUR ${(currentBalanceCents / 100).toFixed(2)}`,
+            },
+            {
+              onOpenProfile: () => {
+                // Navigate to profile route so the user can inspect issued tokens
+                window.location.assign(getRouteHref(Route.Profile));
+              },
+            },
+          );
         },
         onRemove: (slug, event) => {
           currentItems = currentItems.filter((item) => item.product.slug !== slug);
