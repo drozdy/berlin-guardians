@@ -1,44 +1,49 @@
-import type { Product, ProductDetails, ProductExtra } from '../types/product';
+import type { Product, ProductDetails } from '../types/product';
 import { ProductNotFoundError } from './errors';
-import { restRunCollectionQuery } from './firestore-rest';
-import { fetchProductExtra } from './products-api-local';
-import { toProduct } from './products-mapper';
+import {
+  extractSlugFromName,
+  restRunCollectionQuery,
+  type RunQueryDocument,
+} from './firestore-rest';
+import { toProduct, toProductDetails } from './products-mapper';
 
 const PRODUCTS_COLLECTION = 'product'; // not "products": that one is unused
 const MAX_PRODUCTS = 100;
 
-let productsPromise: Promise<readonly Product[]> | undefined;
+let documentsPromise: Promise<readonly RunQueryDocument[]> | undefined;
 
-export function fetchAllProducts(): Promise<readonly Product[]> {
-  productsPromise ??= restRunCollectionQuery(PRODUCTS_COLLECTION, MAX_PRODUCTS)
-    .then((documents): readonly Product[] =>
-      documents
-        .map((document) => toProduct(document))
-        .sort((a: Product, b: Product) => a.name.localeCompare(b.name)),
-    )
-    .catch((error: unknown): never => {
-      productsPromise = undefined;
+function fetchDocuments(): Promise<readonly RunQueryDocument[]> {
+  documentsPromise ??= restRunCollectionQuery(PRODUCTS_COLLECTION, MAX_PRODUCTS).catch(
+    (error: unknown): never => {
+      documentsPromise = undefined;
       throw error;
-    });
+    },
+  );
 
-  return productsPromise;
+  return documentsPromise;
+}
+
+export async function fetchAllProducts(): Promise<readonly Product[]> {
+  const documents: readonly RunQueryDocument[] = await fetchDocuments();
+
+  return documents
+    .map((document: RunQueryDocument): Product => toProduct(document))
+    .sort((a: Product, b: Product) => a.name.localeCompare(b.name));
 }
 
 export async function fetchProductDetails(
   slug: string,
   signal?: AbortSignal,
 ): Promise<ProductDetails> {
-  const products: readonly Product[] = await fetchAllProducts();
-  const product: Product | undefined = products.find(
-    (item: Product): boolean => item.slug === slug,
-  );
+  const documents: readonly RunQueryDocument[] = await fetchDocuments();
+  signal?.throwIfAborted();
 
-  if (product === undefined) {
+  const document: RunQueryDocument | undefined = documents.find(
+    (item: RunQueryDocument): boolean => extractSlugFromName(item.name) === slug,
+  );
+  if (document === undefined) {
     throw new ProductNotFoundError(slug);
   }
 
-  // TODO: move description and specs into the Firestore document
-  const extra: ProductExtra = await fetchProductExtra(slug, signal);
-
-  return { ...product, fullDescription: extra.fullDescription, specs: extra.specs };
+  return toProductDetails(document);
 }

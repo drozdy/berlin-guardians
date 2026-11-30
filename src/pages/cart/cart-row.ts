@@ -1,3 +1,4 @@
+// src/pages/cart/cart-row.ts
 import { createElement } from '../../utils/dom';
 import { createRowList, type RowListItemBase } from '../../components/ui/row-list/row-list';
 
@@ -10,17 +11,27 @@ export interface CartRowData extends RowListItemBase {
   readonly projectedBalanceCents: number;
 }
 
+export interface CartRowActions {
+  readonly onDecrement: (slug: string) => void; // Decreases quantity down to 0 without removing row
+  readonly onIncrement: (slug: string) => void;
+  readonly onTickets: (row: CartRowData) => void; // Issues session codes and deducts balance
+  readonly onRemove: (slug: string) => void; // Removes row only when remove button is clicked
+}
+
+function createActionGlyph(symbol: string, className = 'row-list__btn-glyph'): HTMLSpanElement {
+  return createElement('span', {
+    className,
+    text: symbol,
+    attributes: { 'aria-hidden': 'true' },
+  });
+}
+
 export function createCartRows(
   rows: readonly CartRowData[],
-  actions: {
-    onDecrement: (slug: string) => void; // уменьшает до 0, но НЕ удаляет строку
-    onIncrement: (slug: string) => void;
-    onTickets: (row: CartRowData) => void; // генерирует quantity токенов и списывает баланс
-    onRemove: (slug: string) => void; // удаляет строку только по клику на корзину/ведро
-  },
+  actions: CartRowActions,
 ): HTMLUListElement {
   return createRowList({
-    items: rows.map((r) => ({ ...r, id: r.slug })),
+    items: rows.map((row) => ({ ...row, id: row.slug })),
     listClassName: 'cart-rows',
     renderLeft: (row) => [
       createElement('img', {
@@ -43,30 +54,29 @@ export function createCartRows(
         text: `After: €${(row.projectedBalanceCents / 100).toFixed(2)}`,
       }),
     ],
-    renderRight: (row) => [
-      createElement('span', {
-        className: 'row-list__price',
-        text: `◆ €${((row.priceCents * row.quantity) / 100).toFixed(2)}`,
-      }),
-      createElement('button', {
-        className: 'row-list__btn',
-        text: '−',
+    renderRight: (row) => {
+      const isZero = row.quantity <= 0;
+
+      const decrementBtn = createElement('button', {
+        className: 'cart-qty-btn',
+        children: [createActionGlyph('−')],
         attributes: {
           type: 'button',
-          disabled: row.quantity <= 0 ? 'true' : 'false',
           'aria-label': `Decrease sessions for ${row.title}`,
+          ...(isZero ? { disabled: 'true' } : {}),
         },
         events: {
-          click: () => actions.onDecrement(row.slug),
+          click: () => {
+            if (!isZero) {
+              actions.onDecrement(row.slug);
+            }
+          },
         },
-      }),
-      createElement('span', {
-        className: 'row-list__qty',
-        text: String(row.quantity),
-      }),
-      createElement('button', {
-        className: 'row-list__btn',
-        text: '+',
+      });
+
+      const incrementBtn = createElement('button', {
+        className: 'cart-qty-btn',
+        children: [createActionGlyph('+')],
         attributes: {
           type: 'button',
           'aria-label': `Increase sessions for ${row.title}`,
@@ -74,23 +84,29 @@ export function createCartRows(
         events: {
           click: () => actions.onIncrement(row.slug),
         },
-      }),
-      createElement('button', {
-        className: 'row-list__btn',
-        text: '🎟',
+      });
+
+      const ticketsBtn = createElement('button', {
+        className: 'row-list__btn row-list__btn--tickets',
+        children: [createActionGlyph('🎟', 'row-list__btn-glyph row-list__btn-glyph--tickets')],
         attributes: {
           type: 'button',
-          disabled: row.quantity <= 0 ? 'true' : 'false',
           'aria-label': `Issue ${row.quantity} tickets for ${row.title}`,
           title: 'Issue session tickets',
+          ...(isZero ? { disabled: 'true' } : {}),
         },
         events: {
-          click: () => actions.onTickets(row),
+          click: () => {
+            if (!isZero) {
+              actions.onTickets(row);
+            }
+          },
         },
-      }),
-      createElement('button', {
-        className: 'row-list__btn row-list__btn--danger',
-        text: '🗑',
+      });
+
+      const removeBtn = createElement('button', {
+        className: 'row-list__btn row-list__btn--secondary row-list__btn--remove',
+        children: [createActionGlyph('🗑', 'row-list__btn-glyph row-list__btn-glyph--remove')],
         attributes: {
           type: 'button',
           'aria-label': `Remove ${row.title}`,
@@ -99,7 +115,23 @@ export function createCartRows(
         events: {
           click: () => actions.onRemove(row.slug),
         },
-      }),
-    ],
+      });
+
+      return [
+        createElement('span', {
+          className: 'row-list__price',
+          text: `◆ €${((row.priceCents * row.quantity) / 100).toFixed(2)}`,
+        }),
+        decrementBtn,
+        createElement('span', {
+          className: 'row-list__qty',
+          text: String(row.quantity),
+          attributes: { 'aria-label': `Quantity for ${row.title}` },
+        }),
+        incrementBtn,
+        ticketsBtn,
+        removeBtn,
+      ];
+    },
   });
 }

@@ -43,7 +43,7 @@ function createMedia(product: Product, options: ProductCardOptions): HTMLElement
   return createElement('div', {
     className: 'product-card__media',
     children: [
-      createPicture(product.cardImage, {
+      createPicture(product.heroImage, {
         className: 'product-card__picture',
         imageClassName: 'product-card__image',
         loading: options.imageLoading,

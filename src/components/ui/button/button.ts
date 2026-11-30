@@ -30,6 +30,10 @@ function createContent(options: ButtonOptions, size: ButtonSize): (Element | str
   return options.icon ? [options.icon, label] : [label];
 }
 
+export function createButton(options: ButtonOptions & { readonly href: string }): HTMLAnchorElement;
+export function createButton(
+  options: ButtonOptions & { readonly href?: undefined },
+): HTMLButtonElement;
 export function createButton(options: ButtonOptions): HTMLButtonElement | HTMLAnchorElement {
   const variant: ButtonVariant = options.variant ?? 'primary';
   const size: ButtonSize = options.size ?? 'medium';

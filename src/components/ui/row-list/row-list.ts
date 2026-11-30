@@ -1,5 +1,6 @@
 // /src/components/ui/row-list/row-list.ts
 import { createElement } from '../../../utils/dom';
+import './row-list.css';
 
 export interface RowListItemBase {
   readonly id: string;
