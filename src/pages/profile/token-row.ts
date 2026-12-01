@@ -127,12 +127,13 @@ function createCodePager(
 
         openWelcomeDialog(
           {
+            gameSlug: row.gameSlug,
             gameTitle: row.title,
             gameUrl: row.gameUrl ?? getRouteHref(Route.Home),
             quantity: 1,
             primaryToken: selectedCode.code,
             chargedAmountLabel: `EUR ${((row.priceCents ?? 0) / 100).toFixed(2)}`,
-            remainingBalanceLabel: 'Redeemed 1 session',
+            remainingBalanceLabel: 'Session redeemed',
           },
           {
             onOpenProfile: () => {
