@@ -1,3 +1,4 @@
+// src/pages/profile/token-panel.ts
 import type { CodesRecord } from '../../types/codes';
 import { createElement } from '../../utils/dom';
 import { createGameCodeRows, type GameCodeRowActions, type GameCodeRowData } from './token-row';

@@ -191,10 +191,15 @@ export function renderCartPage(
           currentItems = currentItems.filter((item) => item.product.slug !== slug);
           rerender();
 
-          void cartService.removeItem(uid, slug).catch(console.error);
+          try {
+            await cartService.removeItem(uid, slug);
+          } catch (error: unknown) {
+            console.error(error);
+          }
 
           openWelcomeDialog(
             {
+              gameSlug: target.product.slug,
               gameTitle: target.product.name || slug,
               gameUrl: target.product.url ?? null,
               quantity,

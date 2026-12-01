@@ -70,7 +70,6 @@ export function buildSessionJwt(params: {
   readonly issuedAtSec: number;
   readonly expiresAtSec: number;
 }): string {
-  // Build a JWT-shaped token carrying session claims for validation and redemption
   const header = toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = toBase64Url(
     JSON.stringify({
@@ -90,7 +89,6 @@ export function parseAndVerifySessionJwt(
   expectedUid?: string,
   nowSec = Math.floor(Date.now() / 1000),
 ): SessionJwtClaims | null {
-  // Decode JWT claims and verify expiration and user ownership before launching a session
   const parts = token.trim().split('.');
   if (parts.length !== 3) {
     return null;
@@ -190,7 +188,6 @@ export function createRestCodesStore({
 
   return {
     async getUserCodes(uid: string): Promise<readonly CodesRecord[]> {
-      // Query user session codes via Firestore REST :runQuery
       const headers = await getAuthHeaders();
       const response = await fetch(FIREBASE_ENDPOINT_QUERY, {
         method: 'POST',
@@ -287,7 +284,6 @@ export function createRestCodesStore({
     },
 
     async markCodeRedeemed(sessionId: string, redeemDateIso: string): Promise<void> {
-      // Mark a single session token as redeemed so it cannot be reused
       const headers = await getAuthHeaders();
       const docPath = `${FIREBASE_ENDPOINT}/${codesCollection}/${sessionId}`;
       const patchUrl =
