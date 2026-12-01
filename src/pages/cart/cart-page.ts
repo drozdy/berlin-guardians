@@ -3,14 +3,17 @@ import type { PageView } from '../../types/routes';
 import type { productsRecord } from '../../types/products';
 import type { UsersRecord } from '../../types/users';
 import { createElement } from '../../utils/dom';
-import { withBase, getRouteHref } from '../../utils/url';
+import { getRouteHref } from '../../utils/url';
 import { createCartRows, type CartRowData, type CartRowActions } from './cart-row';
 import { Route } from '../../types/routes';
 import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-dialog';
+import { cartService } from '../../services/cart';
+import { getFirebaseAuth } from '../../services/firebase';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import './cart-page.css';
 
 export interface CartTileItem {
-  readonly product: productsRecord;
+  readonly product: Pick<productsRecord, 'slug' | 'name' | 'priceCents' | 'heroImageSrc' | 'url'>;
   readonly quantity: number;
 }
 
@@ -21,31 +24,23 @@ export interface CartViewCallbacks {
   readonly onTickets: (slug: string, event?: MouseEvent) => void;
 }
 
-export const fakeProducts: readonly productsRecord[] = [
-  {
-    slug: 'memory-game',
-    name: 'Memory Game',
-    priceCents: 399,
-    heroImageSrc: withBase('/assets/images/games/memory-game-card.jpg'),
-    url: 'https://yaroslavagd.github.io/memory-game/',
-  },
-  {
-    slug: 'virtual-music-kit',
-    name: 'Music',
-    priceCents: 199,
-    heroImageSrc: withBase('/assets/images/games/virtual-music-kit-card.jpg'),
-  },
-  {
-    slug: 'bulls-and-cows',
-    name: 'Bulls and Cows',
-    priceCents: 199,
-    heroImageSrc: withBase('/assets/images/games/bulls-and-cows-card.jpg'),
-    url: 'https://yaroslavagd.github.io/bulls-and-cows/',
-  },
-];
-
 function formatEurFromCents(cents: number): string {
   return (cents / 100).toFixed(2);
+}
+
+function waitForAuthUser(): Promise<User | null> {
+  // Wait for initial auth state resolution instead of reading synchronous currentUser too early
+  const auth = getFirebaseAuth();
+  if (auth.currentUser) {
+    return Promise.resolve(auth.currentUser);
+  }
+
+  return new Promise((resolve) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      unsubscribe();
+      resolve(user);
+    });
+  });
 }
 
 export function createCartPanel(
@@ -84,7 +79,7 @@ export function createCartPanel(
       id: entry.product.slug,
       slug: entry.product.slug,
       title: entry.product.name,
-      imageSrc: entry.product.heroImageSrc ?? '',
+      imageSrc: entry.product.heroImageSrc,
       priceCents: entry.product.priceCents,
       quantity: entry.quantity,
       projectedBalanceCents: Math.max(0, user.balance_cents - subtotalCents),
@@ -122,16 +117,25 @@ export function renderCartPage(
   },
 ): PageView {
   let currentBalanceCents = 5000;
-  let currentItems: CartTileItem[] = fakeProducts.map((product) => ({
-    product,
-    quantity: 1,
-  }));
+  let currentItems: CartTileItem[] = [];
+  let isLoading = true;
 
   const root = createElement('div', {
     className: 'cart-page',
   });
 
   const rerender = (): void => {
+    if (isLoading) {
+      root.replaceChildren(
+        createElement('p', {
+          className: 'section container cart-panel__empty',
+          text: 'Loading cart...',
+          attributes: { role: 'status' },
+        }),
+      );
+      return;
+    }
+
     root.replaceChildren(
       createCartPanel({ balance_cents: currentBalanceCents, currency: 'EUR' }, currentItems, {
         onIncrement: (slug, event) => {
@@ -140,15 +144,27 @@ export function renderCartPage(
           );
           callbacks.onIncrement(slug, event);
           rerender();
+
+          const uid = getFirebaseAuth().currentUser?.uid;
+          if (uid) {
+            void cartService.changeQuantity(uid, slug, 1).catch(console.error);
+          }
         },
         onDecrement: (slug, event) => {
-          currentItems = currentItems.map((item) =>
-            item.product.slug === slug
-              ? { ...item, quantity: Math.max(0, item.quantity - 1) }
-              : item,
-          );
+          currentItems = currentItems.flatMap((item) => {
+            if (item.product.slug !== slug) {
+              return [item];
+            }
+            const nextQty = item.quantity - 1;
+            return nextQty > 0 ? [{ ...item, quantity: nextQty }] : [];
+          });
           callbacks.onDecrement(slug, event);
           rerender();
+
+          const uid = getFirebaseAuth().currentUser?.uid;
+          if (uid) {
+            void cartService.changeQuantity(uid, slug, -1).catch(console.error);
+          }
         },
         onTickets: (slug) => {
           const target = currentItems.find((item) => item.product.slug === slug);
@@ -190,10 +206,41 @@ export function renderCartPage(
           currentItems = currentItems.filter((item) => item.product.slug !== slug);
           callbacks.onRemove(slug, event);
           rerender();
+
+          const uid = getFirebaseAuth().currentUser?.uid;
+          if (uid) {
+            void cartService.removeItem(uid, slug).catch(console.error);
+          }
         },
       }),
     );
   };
+
+  void (async (): Promise<void> => {
+    const user = await waitForAuthUser();
+    const uid = user?.uid;
+
+    if (!uid) {
+      currentItems = [];
+      isLoading = false;
+      rerender();
+      return;
+    }
+
+    try {
+      const records = await cartService.loadUserCart(uid);
+      console.log('RECORDS', records);
+      currentItems = records.flatMap((rec) =>
+        rec.quantity > 0 ? [{ product: rec.product, quantity: rec.quantity }] : [],
+      );
+    } catch (error: unknown) {
+      console.error(error);
+      currentItems = [];
+    } finally {
+      isLoading = false;
+      rerender();
+    }
+  })();
 
   rerender();
 

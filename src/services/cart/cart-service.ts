@@ -1,8 +1,8 @@
 // src/services/cart/cart-service.ts
-import type { Product } from '../../types/product';
+import type { productsRecord } from '../../types/products';
 import type { CartsRecord } from '../../types/carts';
 
-export type ProductsProvider = () => readonly Product[] | Promise<readonly Product[]>;
+export type ProductsProvider = () => readonly productsRecord[] | Promise<readonly productsRecord[]>;
 
 export interface CartStore {
   readonly getUserCart: (uid: string) => Promise<readonly CartsRecord[]>;
@@ -11,30 +11,26 @@ export interface CartStore {
 }
 
 export interface HydratedCartItem {
-  readonly product: Product;
+  readonly product: productsRecord;
   readonly quantity: number;
 }
 
 export function createCartService(store: CartStore, getProducts: ProductsProvider) {
   return {
     async loadUserCart(uid: string): Promise<HydratedCartItem[]> {
-      // Await both cart records and products so async API providers work seamlessly.
       const [records, products] = await Promise.all([
         store.getUserCart(uid),
         Promise.resolve(getProducts()),
       ]);
 
-      const bySlug = new Map(products.map((product) => [product.slug, product]));
-      const hydrated: HydratedCartItem[] = [];
+      const bySlug = new Map(
+        products.map((product) => [product.slug.trim().toLowerCase(), product]),
+      );
 
-      for (const record of records) {
-        const product = bySlug.get(record.game_slug);
-        if (product && record.quantity > 0) {
-          hydrated.push({ product, quantity: record.quantity });
-        }
-      }
-
-      return hydrated;
+      return records.flatMap((record) => {
+        const product = bySlug.get(record.game_slug.trim().toLowerCase());
+        return product && record.quantity > 0 ? [{ product, quantity: record.quantity }] : [];
+      });
     },
 
     async addItem(uid: string, gameSlug: string, amount = 1): Promise<void> {

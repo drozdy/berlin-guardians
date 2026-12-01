@@ -2,10 +2,12 @@
 import { createRowList, type RowListItemBase } from '../../components/ui/row-list/row-list';
 import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-dialog';
 import type { CodesRecord } from '../../types/codes';
+import type { productsRecord } from '../../types/products';
 import { Route } from '../../types/routes';
 import { createElement } from '../../utils/dom';
 import { getRouteHref } from '../../utils/url';
-import { fakeProducts } from '../cart/cart-page';
+
+const products: productsRecord[] = [];
 
 export interface GameCodeRowData extends RowListItemBase {
   readonly gameSlug: string;
@@ -122,7 +124,7 @@ function createCodePager(
     events: {
       click: (event) => {
         event.preventDefault();
-        const product = fakeProducts.find((item) => item.name === gameTitle);
+        const product = products.find((item) => item.name === gameTitle);
         openWelcomeDialog(
           {
             gameTitle,

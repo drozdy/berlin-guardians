@@ -17,6 +17,7 @@ import { fetchProductDetails } from '../api/products-api';
 import { createElement } from '../utils/dom';
 import { ProductNotFoundError } from '../api/errors';
 import { AUTH_TEXT } from '../constants/constants';
+import { debugCartPipeline } from '../services/cart/cart-debug';
 
 export interface DialogController {
   readonly syncWithDialog: (dialog: OpenDialog | undefined) => void;
@@ -89,7 +90,7 @@ export function createDialogController(router: Router, modal: ModalDialog): Dial
               if (controller.signal.aborted) {
                 return;
               }
-
+              debugCartPipeline();
               // Switch to the cart link once persisted
               renderDetails(item, 'in-cart');
             } catch (error: unknown) {

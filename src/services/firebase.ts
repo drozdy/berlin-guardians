@@ -1,7 +1,12 @@
 // src/services/firebase.ts
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, type Firestore } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  memoryLocalCache,
+  persistentLocalCache,
+  type Firestore,
+} from 'firebase/firestore';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -33,13 +38,21 @@ export function getFirebaseAuth(): Auth {
 
 export function getFirebaseDb(): Firestore {
   if (!db) {
-    db = initializeFirestore(
-      getFirebaseApp(),
-      {
-        localCache: persistentLocalCache({}),
-      },
-      firebaseConfig.databaseName,
-    );
+    const firebaseApp = getFirebaseApp();
+    try {
+      // Fall back to memory cache when browser storage is restricted
+      db = initializeFirestore(
+        firebaseApp,
+        { localCache: persistentLocalCache({}) },
+        firebaseConfig.databaseName,
+      );
+    } catch {
+      db = initializeFirestore(
+        firebaseApp,
+        { localCache: memoryLocalCache() },
+        firebaseConfig.databaseName,
+      );
+    }
   }
   return db;
 }

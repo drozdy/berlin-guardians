@@ -1,63 +1,145 @@
 // src/services/cart/firestore-cart-store.ts
-import {
-  collection,
-  deleteDoc,
-  doc,
-  type Firestore,
-  getDocs,
-  query,
-  setDoc,
-  where,
-} from 'firebase/firestore';
+import type { Auth } from 'firebase/auth';
+import { FIREBASE_ENDPOINT, FIREBASE_ENDPOINT_QUERY } from '../firebase';
 import type { CartsRecord } from '../../types/carts';
 import type { CartStore } from './cart-service';
 
-export interface FirestoreCartStoreOptions {
-  readonly db: Firestore;
+export interface RestCartStoreOptions {
+  readonly auth: Auth;
   readonly cartsCollection?: string;
+}
+
+interface FirestoreRestValue {
+  readonly stringValue?: string;
+  readonly integerValue?: string | number;
+}
+
+interface FirestoreRestDocument {
+  readonly name?: string;
+  readonly fields?: Record<string, FirestoreRestValue>;
+}
+
+interface RunQueryResponseItem {
+  readonly document?: FirestoreRestDocument;
 }
 
 function buildCartDocId(uid: string, gameSlug: string): string {
   return `${uid}_${gameSlug}`;
 }
 
-export function createFirestoreCartStore({
-  db,
+function parseIntValue(val: FirestoreRestValue | undefined): number {
+  if (!val || val.integerValue === undefined) {
+    return 0;
+  }
+  const num = typeof val.integerValue === 'number' ? val.integerValue : Number(val.integerValue);
+  return Number.isFinite(num) ? num : 0;
+}
+
+export function createRestCartStore({
+  auth,
   cartsCollection = 'carts',
-}: FirestoreCartStoreOptions): CartStore {
+}: RestCartStoreOptions): CartStore {
+  async function getAuthHeaders(): Promise<Record<string, string>> {
+    const user = auth.currentUser;
+    if (!user) {
+      throw new Error('User is not authenticated');
+    }
+    const token = await user.getIdToken();
+    return {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
   return {
     async getUserCart(uid: string): Promise<readonly CartsRecord[]> {
-      const q = query(collection(db, cartsCollection), where('uid', '==', uid));
-      const snap = await getDocs(q);
+      // Query user cart items via Firestore REST :runQuery with Bearer token
+      const headers = await getAuthHeaders();
+      const body = {
+        structuredQuery: {
+          from: [{ collectionId: cartsCollection }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'uid' },
+              op: 'EQUAL',
+              value: { stringValue: uid },
+            },
+          },
+        },
+      };
 
-      return snap.docs.map((docSnap) => {
-        const data = docSnap.data() as Partial<CartsRecord>;
-        return {
-          uid: data.uid ?? uid,
-          game_slug: data.game_slug ?? '',
-          quantity: typeof data.quantity === 'number' ? data.quantity : 0,
-        };
+      const response = await fetch(FIREBASE_ENDPOINT_QUERY, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`REST runQuery failed (${response.status}): ${errorText}`);
+      }
+
+      const rows = (await response.json()) as RunQueryResponseItem[];
+      const records: CartsRecord[] = [];
+
+      for (const row of rows) {
+        if (!row.document?.fields) {
+          continue;
+        }
+        const f = row.document.fields;
+        records.push({
+          uid: f.uid?.stringValue ?? uid,
+          game_slug: f.game_slug?.stringValue ?? '',
+          quantity: parseIntValue(f.quantity),
+        });
+      }
+
+      return records;
     },
 
     async setItemQuantity(uid: string, gameSlug: string, quantity: number): Promise<void> {
-      const ref = doc(db, cartsCollection, buildCartDocId(uid, gameSlug));
+      const headers = await getAuthHeaders();
+      const docId = buildCartDocId(uid, gameSlug);
+      const docPath = `${FIREBASE_ENDPOINT}/${cartsCollection}/${docId}`;
+
       if (quantity <= 0) {
-        await deleteDoc(ref);
+        const delResponse = await fetch(docPath, {
+          method: 'DELETE',
+          headers,
+        });
+        if (!delResponse.ok && delResponse.status !== 404) {
+          const errorText = await delResponse.text();
+          throw new Error(`REST delete failed (${delResponse.status}): ${errorText}`);
+        }
         return;
       }
 
-      const payload: CartsRecord = {
-        uid,
-        game_slug: gameSlug,
-        quantity,
-      };
-      await setDoc(ref, payload);
+      // PATCH with updateMask sets full item payload matching security rules
+      const patchUrl =
+        `${docPath}?updateMask.fieldPaths=uid` +
+        `&updateMask.fieldPaths=game_slug` +
+        `&updateMask.fieldPaths=quantity`;
+
+      const patchResponse = await fetch(patchUrl, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          fields: {
+            uid: { stringValue: uid },
+            game_slug: { stringValue: gameSlug },
+            quantity: { integerValue: String(Math.trunc(quantity)) },
+          },
+        }),
+      });
+
+      if (!patchResponse.ok) {
+        const errorText = await patchResponse.text();
+        throw new Error(`REST upsert failed (${patchResponse.status}): ${errorText}`);
+      }
     },
 
     async removeItem(uid: string, gameSlug: string): Promise<void> {
-      const ref = doc(db, cartsCollection, buildCartDocId(uid, gameSlug));
-      await deleteDoc(ref);
+      await this.setItemQuantity(uid, gameSlug, 0);
     },
   };
 }
