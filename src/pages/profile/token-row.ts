@@ -4,7 +4,7 @@ import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-di
 import type { CodesRecord } from '../../types/codes';
 import { Route } from '../../types/routes';
 import { createElement } from '../../utils/dom';
-import { getRouteHref } from '../../utils/url';
+import { getRouteHref, withBase } from '../../utils/url';
 
 export interface GameCodeRowData extends RowListItemBase {
   readonly gameSlug: string;
@@ -172,21 +172,38 @@ export function createGameCodeRows(
   return createRowList({
     items: rows.map((row) => ({ ...row, id: row.id || row.gameSlug })),
     listClassName: 'profile-token-rows',
-    renderLeft: (row) => [
-      createElement('img', {
-        className: 'row-list__thumb',
-        attributes: {
-          src: row.imageSrc,
-          alt: row.title,
-          width: '64',
-          height: '64',
-        },
-      }),
-      createElement('span', {
-        className: 'row-list__title',
-        text: row.title,
-      }),
-    ],
+    renderLeft: (row) => {
+      const children: HTMLElement[] = [];
+
+      if (row.gameSlug) {
+        const thumb = createElement('img', {
+          className: 'row-list__thumb',
+          attributes: {
+            src: withBase(`/assets/images/games/${row.gameSlug}-hero.jpg`),
+            alt: row.title,
+            width: '64',
+            height: '64',
+          },
+        });
+        thumb.addEventListener(
+          'error',
+          () => {
+            thumb.remove();
+          },
+          { once: true },
+        );
+        children.push(thumb);
+      }
+
+      children.push(
+        createElement('span', {
+          className: 'row-list__title',
+          text: row.title,
+        }),
+      );
+
+      return children;
+    },
     renderRight: (row) => {
       const activeCodes = row.codes.filter((item) => !item.redeemed);
 
