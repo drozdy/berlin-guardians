@@ -27,9 +27,10 @@ export function createCartService(store: CartStore, getProducts: ProductsProvide
         products.map((product) => [product.slug.trim().toLowerCase(), product]),
       );
 
+      // Keep zero-quantity rows until explicitly removed by the user
       return records.flatMap((record) => {
         const product = bySlug.get(record.game_slug.trim().toLowerCase());
-        return product && record.quantity > 0 ? [{ product, quantity: record.quantity }] : [];
+        return product ? [{ product, quantity: Math.max(0, record.quantity) }] : [];
       });
     },
 
@@ -45,15 +46,29 @@ export function createCartService(store: CartStore, getProducts: ProductsProvide
       await store.setItemQuantity(uid, gameSlug, nextQuantity);
     },
 
-    async changeQuantity(uid: string, gameSlug: string, delta: number): Promise<void> {
+    async decreaseItem(uid: string, gameSlug: string, amount = 1): Promise<number> {
+      if (!Number.isInteger(amount) || amount <= 0) {
+        return 0;
+      }
+
       const current = await store.getUserCart(uid);
       const existing = current.find((item) => item.game_slug === gameSlug);
-      const nextQuantity = (existing?.quantity ?? 0) + delta;
+      const nextQuantity = Math.max(0, (existing?.quantity ?? 0) - amount);
 
-      if (nextQuantity <= 0) {
-        await store.removeItem(uid, gameSlug);
+      // Persist zero quantity without deleting the cart item row
+      await store.setItemQuantity(uid, gameSlug, nextQuantity);
+      return nextQuantity;
+    },
+
+    async changeQuantity(uid: string, gameSlug: string, delta: number): Promise<void> {
+      if (delta < 0) {
+        await this.decreaseItem(uid, gameSlug, Math.abs(delta));
         return;
       }
+
+      const current = await store.getUserCart(uid);
+      const existing = current.find((item) => item.game_slug === gameSlug);
+      const nextQuantity = Math.max(0, (existing?.quantity ?? 0) + delta);
 
       await store.setItemQuantity(uid, gameSlug, nextQuantity);
     },

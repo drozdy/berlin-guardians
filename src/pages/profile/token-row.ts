@@ -2,17 +2,16 @@
 import { createRowList, type RowListItemBase } from '../../components/ui/row-list/row-list';
 import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-dialog';
 import type { CodesRecord } from '../../types/codes';
-import type { productsRecord } from '../../types/products';
 import { Route } from '../../types/routes';
 import { createElement } from '../../utils/dom';
 import { getRouteHref } from '../../utils/url';
-
-const products: productsRecord[] = [];
 
 export interface GameCodeRowData extends RowListItemBase {
   readonly gameSlug: string;
   readonly title: string;
   readonly imageSrc: string;
+  readonly gameUrl?: string;
+  readonly priceCents?: number;
   readonly codes: readonly CodesRecord[];
 }
 
@@ -30,22 +29,22 @@ function formatShortCode(code: string): string {
 }
 
 function createCodePager(
-  codes: readonly CodesRecord[],
-  gameTitle: string,
+  row: GameCodeRowData,
+  activeCodes: readonly CodesRecord[],
   actions: GameCodeRowActions,
 ): HTMLDivElement {
   let index = 0;
 
   const counterEl = createElement('span', {
     className: 'code-pager__counter',
-    text: `1 / ${codes.length}`,
+    text: `1 / ${activeCodes.length}`,
     attributes: { 'aria-live': 'polite' },
   });
 
   const codeEl = createElement('code', {
     className: 'token-chip__code',
-    text: formatShortCode(codes[0].code),
-    attributes: { title: codes[0].code },
+    text: formatShortCode(activeCodes[0].code),
+    attributes: { title: activeCodes[0].code },
   });
 
   const prevBtn = createElement('button', {
@@ -53,7 +52,7 @@ function createCodePager(
     text: '‹',
     attributes: {
       type: 'button',
-      'aria-label': `Previous code for ${gameTitle}`,
+      'aria-label': `Previous code for ${row.title}`,
     },
   });
 
@@ -62,21 +61,21 @@ function createCodePager(
     text: '›',
     attributes: {
       type: 'button',
-      'aria-label': `Next code for ${gameTitle}`,
+      'aria-label': `Next code for ${row.title}`,
     },
   });
 
   const syncView = (): void => {
-    const current = codes[index];
+    const current = activeCodes[index];
     const shortLabel = formatShortCode(current.code);
 
-    counterEl.textContent = `${index + 1} / ${codes.length}`;
+    counterEl.textContent = `${index + 1} / ${activeCodes.length}`;
     codeEl.textContent = shortLabel;
     codeEl.title = current.code;
-    codeEl.setAttribute('aria-label', `Code ${shortLabel} for ${gameTitle}`);
+    codeEl.setAttribute('aria-label', `Code ${shortLabel} for ${row.title}`);
 
     const isFirst = index === 0;
-    const isLast = index === codes.length - 1;
+    const isLast = index === activeCodes.length - 1;
     prevBtn.disabled = isFirst;
     nextBtn.disabled = isLast;
     prevBtn.classList.toggle('code-pager__btn--disabled', isFirst);
@@ -93,7 +92,7 @@ function createCodePager(
 
   nextBtn.addEventListener('click', (event) => {
     event.preventDefault();
-    if (index < codes.length - 1) {
+    if (index < activeCodes.length - 1) {
       index += 1;
       syncView();
     }
@@ -104,12 +103,12 @@ function createCodePager(
     text: 'Copy',
     attributes: {
       type: 'button',
-      'aria-label': `Copy active code for ${gameTitle}`,
+      'aria-label': `Copy active code for ${row.title}`,
     },
     events: {
       click: (event) => {
         event.preventDefault();
-        void actions.onCopyCode(codes[index]);
+        void actions.onCopyCode(activeCodes[index]);
       },
     },
   });
@@ -119,29 +118,30 @@ function createCodePager(
     text: 'Play',
     attributes: {
       type: 'button',
-      'aria-label': `Launch ${gameTitle} with active code`,
+      'aria-label': `Launch ${row.title} with active code`,
     },
     events: {
       click: (event) => {
         event.preventDefault();
-        const product = products.find((item) => item.name === gameTitle);
+        const selectedCode = activeCodes[index];
+
         openWelcomeDialog(
           {
-            gameTitle,
-            gameUrl: product?.url || getRouteHref(Route.Home),
+            gameTitle: row.title,
+            gameUrl: row.gameUrl ?? getRouteHref(Route.Home),
             quantity: 1,
-            primaryToken: codes[index].code,
-            chargedAmountLabel: (product?.priceCents || 0).toString(),
-            remainingBalanceLabel: '',
+            primaryToken: selectedCode.code,
+            chargedAmountLabel: `EUR ${((row.priceCents ?? 0) / 100).toFixed(2)}`,
+            remainingBalanceLabel: 'Redeemed 1 session',
           },
           {
             onOpenProfile: () => {
-              // Navigate to profile route so the user can inspect issued tokens
               window.location.assign(getRouteHref(Route.Profile));
             },
           },
         );
-        void actions.onLaunchGame(codes[index]);
+
+        void actions.onLaunchGame(selectedCode);
       },
     },
   });
@@ -198,7 +198,7 @@ export function createGameCodeRows(
         ];
       }
 
-      return [createCodePager(activeCodes, row.title, actions)];
+      return [createCodePager(row, activeCodes, actions)];
     },
   });
 }

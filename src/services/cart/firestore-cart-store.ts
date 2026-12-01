@@ -101,20 +101,9 @@ export function createRestCartStore({
       const headers = await getAuthHeaders();
       const docId = buildCartDocId(uid, gameSlug);
       const docPath = `${FIREBASE_ENDPOINT}/${cartsCollection}/${docId}`;
+      const safeQty = Math.max(0, Math.trunc(quantity));
 
-      if (quantity <= 0) {
-        const delResponse = await fetch(docPath, {
-          method: 'DELETE',
-          headers,
-        });
-        if (!delResponse.ok && delResponse.status !== 404) {
-          const errorText = await delResponse.text();
-          throw new Error(`REST delete failed (${delResponse.status}): ${errorText}`);
-        }
-        return;
-      }
-
-      // PATCH with updateMask sets full item payload matching security rules
+      // PATCH with updateMask persists zero quantity so the item stays visible until removed
       const patchUrl =
         `${docPath}?updateMask.fieldPaths=uid` +
         `&updateMask.fieldPaths=game_slug` +
@@ -127,7 +116,7 @@ export function createRestCartStore({
           fields: {
             uid: { stringValue: uid },
             game_slug: { stringValue: gameSlug },
-            quantity: { integerValue: String(Math.trunc(quantity)) },
+            quantity: { integerValue: String(safeQty) },
           },
         }),
       });

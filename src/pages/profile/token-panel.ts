@@ -7,6 +7,8 @@ export interface GameCatalogMeta {
   readonly gameSlug: string;
   readonly title: string;
   readonly imageSrc: string;
+  readonly url?: string;
+  readonly priceCents?: number;
 }
 
 export interface TokensPanelOptions {
@@ -25,7 +27,14 @@ function groupActiveCodesByGame(
 
   const grouped = new Map<
     string,
-    { gameSlug: string; title: string; imageSrc: string; codes: CodesRecord[] }
+    {
+      gameSlug: string;
+      title: string;
+      imageSrc: string;
+      gameUrl?: string;
+      priceCents: number;
+      codes: CodesRecord[];
+    }
   >();
 
   for (const record of codes) {
@@ -41,8 +50,10 @@ function groupActiveCodesByGame(
     } else {
       grouped.set(record.game_slug, {
         gameSlug: record.game_slug,
-        title: meta?.title ?? record.game_slug,
+        title: meta?.title ?? record.game_name ?? record.game_slug,
         imageSrc: meta?.imageSrc ?? '',
+        gameUrl: meta?.url,
+        priceCents: meta?.priceCents ?? 0,
         codes: [record],
       });
     }

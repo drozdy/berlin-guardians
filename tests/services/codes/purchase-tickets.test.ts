@@ -1,4 +1,4 @@
-// src/services/tickets/purchase-tickets.test.ts
+// src/services/codes/purchase-tickets.test.ts
 import { describe, expect, it, vi } from 'vitest';
 import type { CodesRecord } from '../../../src/types/codes';
 import type { productsRecord } from '../../../src/types/products';
@@ -7,7 +7,7 @@ import {
   createTicketPurchaser,
   type TicketStore,
   type TokenSigner,
-} from '../../../src/services/tickets/purchase-ticket';
+} from '../../../src/services/codes/purchase-ticket';
 
 const sampleProduct: productsRecord = {
   slug: 'memory-game',

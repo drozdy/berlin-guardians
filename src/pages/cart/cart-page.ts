@@ -10,6 +10,7 @@ import { openWelcomeDialog } from '../../components/ui/welcome-dialog/welcome-di
 import { cartService } from '../../services/cart';
 import { getFirebaseAuth } from '../../services/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { codesService } from '../../services/codes/index';
 import './cart-page.css';
 
 export interface CartTileItem {
@@ -166,37 +167,43 @@ export function renderCartPage(
             void cartService.changeQuantity(uid, slug, -1).catch(console.error);
           }
         },
-        onTickets: (slug) => {
+        onTickets: async (slug) => {
+          const uid = getFirebaseAuth().currentUser?.uid;
           const target = currentItems.find((item) => item.product.slug === slug);
-          if (!target || target.quantity <= 0) {
+          if (!uid || !target || target.quantity <= 0) {
             return;
           }
 
           const quantity = target.quantity;
           const costCents = target.product.priceCents * quantity;
-          const canAfford = currentBalanceCents >= costCents;
-
-          if (canAfford) {
-            currentBalanceCents -= costCents;
+          if (currentBalanceCents < costCents) {
+            return;
           }
 
-          // Generate placeholder session tokens per ticket until Firestore/JWT service is wired
-          const issuedTokens = Array.from({ length: quantity }, (_, idx) => {
-            return `session_${target.product.slug}_${idx + 1}`;
+          const issuedCodes = await codesService.issueAndPersistTickets({
+            uid,
+            gameSlug: target.product.slug,
+            gameName: target.product.name || slug,
+            quantity,
           });
+
+          currentBalanceCents -= costCents;
+          currentItems = currentItems.filter((item) => item.product.slug !== slug);
+          rerender();
+
+          void cartService.removeItem(uid, slug).catch(console.error);
 
           openWelcomeDialog(
             {
               gameTitle: target.product.name || slug,
               gameUrl: target.product.url ?? null,
               quantity,
-              primaryToken: issuedTokens[0] ?? '',
+              primaryToken: issuedCodes[0]?.code ?? '',
               chargedAmountLabel: `EUR ${(costCents / 100).toFixed(2)}`,
               remainingBalanceLabel: `EUR ${(currentBalanceCents / 100).toFixed(2)}`,
             },
             {
               onOpenProfile: () => {
-                // Navigate to profile route so the user can inspect issued tokens
                 window.location.assign(getRouteHref(Route.Profile));
               },
             },
