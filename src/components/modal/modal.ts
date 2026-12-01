@@ -74,14 +74,25 @@ export function createDialogModal(
     hide();
   });
 
+  // Where the press began: selecting text in a field and releasing the mouse
+  // outside the window sends a click to the dialog, and it must not close it
+  let isPressStartedOnBackdrop = false;
+
+  dialog.addEventListener('pointerdown', (event: PointerEvent): void => {
+    isPressStartedOnBackdrop =
+      event.target === dialog && isClickOutsideRect(event, dialog.getBoundingClientRect());
+  });
+
   // Close <dialog> on click outside of content
   dialog.addEventListener('click', (event: MouseEvent): void => {
-    if (event.target !== dialog) {
+    const startedOnBackdrop: boolean = isPressStartedOnBackdrop;
+    isPressStartedOnBackdrop = false;
+
+    if (event.target !== dialog || !startedOnBackdrop) {
       return;
     }
 
-    const rect: DOMRect = dialog.getBoundingClientRect();
-    if (isClickOutsideRect(event, rect)) {
+    if (isClickOutsideRect(event, dialog.getBoundingClientRect())) {
       hide();
     }
   });

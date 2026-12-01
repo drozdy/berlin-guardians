@@ -9,7 +9,13 @@ export function createSkipLink(target: HTMLElement): HTMLAnchorElement {
       click: (event: MouseEvent): void => {
         // the router ignores prevented clicks, so the hash is not lost
         event.preventDefault();
-        target.focus();
+        const heading: HTMLElement | null = target.querySelector('h1');
+        const landing: HTMLElement = heading ?? target;
+
+        if (!landing.hasAttribute('tabindex')) {
+          landing.setAttribute('tabindex', '-1');
+        }
+        landing.focus();
       },
     },
   });
