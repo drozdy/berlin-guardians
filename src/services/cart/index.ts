@@ -1,17 +1,38 @@
 // src/services/cart/index.ts
-import { fetchAllProducts } from '../../api/products-api';
-import { getFirebaseDb } from '../firebase';
-import { toProduct } from '../../api/products-mapper';
+import type { productsRecord } from '../../types/products';
+import { fetchRawProducts } from '../../api/products-api';
+import { toProductsRecord } from '../../api/products-adapter';
+import { createRestCartStore } from './firestore-cart-store';
 import { createCartService } from './cart-service';
-import { createFirestoreCartStore } from './firestore-cart-store';
+import { getFirebaseAuth } from '../firebase';
 
-const db = getFirebaseDb();
-const firestoreCartStore = createFirestoreCartStore({ db });
+let cachedProducts: readonly productsRecord[] = [];
+let pendingProductsPromise: Promise<readonly productsRecord[]> | null = null;
 
-// Load and map products lazily when hydrating the user cart
-async function getMappedProducts() {
-  const docs = await fetchAllProducts();
-  return docs.map(toProduct);
+export async function refreshMappedProductsCache(): Promise<readonly productsRecord[]> {
+  // Deduplicate concurrent fetches while populating the mapped product cache
+  if (pendingProductsPromise) {
+    return pendingProductsPromise;
+  }
+
+  pendingProductsPromise = (async () => {
+    const raw = await fetchRawProducts();
+    cachedProducts = raw.map(toProductsRecord);
+    return cachedProducts;
+  })().finally(() => {
+    pendingProductsPromise = null;
+  });
+
+  return pendingProductsPromise;
 }
+
+function getMappedProducts(): readonly productsRecord[] | Promise<readonly productsRecord[]> {
+  if (cachedProducts.length > 0) {
+    return cachedProducts;
+  }
+  return refreshMappedProductsCache();
+}
+
+const firestoreCartStore = createRestCartStore({ auth: getFirebaseAuth() });
 
 export const cartService = createCartService(firestoreCartStore, getMappedProducts);

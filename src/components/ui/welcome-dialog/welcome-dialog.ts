@@ -1,12 +1,14 @@
 // src/components/ui/welcome-dialog/welcome-dialog.ts
-// src/components/ui/ticket-welcome/welcome-dialog.ts
+import { createImage } from '../../../api/products-mapper';
 import { createElement } from '../../../utils/dom';
 import { buildGameLaunchUrl } from '../../../utils/launch-url';
 import { createDialogModal } from '../../modal/modal';
+import { createPicture } from '../picture/picture';
 import './welcome-dialog.css';
 
 export interface IssuedTicketSummary {
   readonly gameTitle: string;
+  readonly gameSlug?: string;
   readonly gameUrl?: string | null;
   readonly quantity: number;
   readonly primaryToken: string;
@@ -15,8 +17,9 @@ export interface IssuedTicketSummary {
 }
 
 export interface TicketWelcomeDialogCallbacks {
-  readonly onOpenProfile: () => void;
+  readonly onOpenProfile?: () => void;
   readonly onClose?: () => void;
+  readonly hideProfileButton?: boolean;
 }
 
 function createMetaRow(label: string, value: string): HTMLDivElement {
@@ -35,11 +38,20 @@ function createMetaRow(label: string, value: string): HTMLDivElement {
   });
 }
 
+function formatIssuedHeadline(quantity: number, gameTitle: string): string {
+  const unit = quantity === 1 ? 'ticket' : 'tickets';
+  return `${quantity} ${unit} for ${gameTitle} issued`;
+}
+
+function isProfileRouteActive(): boolean {
+  return window.location.pathname.replace(/\/+$/, '').endsWith('/profile');
+}
+
 export function openWelcomeDialog(
   summary: IssuedTicketSummary,
   callbacks: TicketWelcomeDialogCallbacks,
 ): void {
-  const modal = createDialogModal('Session tickets issued', {
+  const modal = createDialogModal('', {
     onClose: () => {
       modal.element.remove();
       callbacks.onClose?.();
@@ -51,10 +63,13 @@ export function openWelcomeDialog(
     token: summary.primaryToken,
   });
 
-  const subtitle = createElement('p', {
-    className: 'welcome-dialog__subtitle',
-    text: `Ready for ${summary.gameTitle} (${summary.quantity} ${summary.quantity === 1 ? 'ticket' : 'tickets'}).`,
-  });
+  const pictureEl = summary.gameSlug
+    ? createPicture(createImage(summary.gameSlug, 'card', summary.gameTitle), {
+        className: 'welcome-dialog__picture',
+        imageClassName: 'welcome-dialog__image',
+        loading: 'eager',
+      })
+    : null;
 
   const details = createElement('div', {
     className: 'welcome-dialog__details',
@@ -79,7 +94,7 @@ export function openWelcomeDialog(
 
   const playLink = createElement('a', {
     className: 'welcome-dialog__btn welcome-dialog__btn--primary',
-    text: summary.gameUrl ? 'Launch game with token' : 'Go to home with token',
+    text: summary.gameUrl ? 'Launch game' : 'Go to home',
     attributes: {
       href: launchUrl,
       ...(summary.gameUrl
@@ -96,38 +111,77 @@ export function openWelcomeDialog(
     },
   });
 
-  const profileBtn = createElement('button', {
-    className: 'welcome-dialog__btn welcome-dialog__btn--secondary',
-    text: 'View tokens in profile',
+  const copyBtn = createElement('button', {
+    className: 'welcome-dialog__btn welcome-dialog__btn--ghost',
+    text: 'Copy token',
     attributes: { type: 'button' },
     events: {
       click: () => {
-        modal.hide();
-        callbacks.onOpenProfile();
+        if (summary.primaryToken) {
+          void navigator.clipboard?.writeText(summary.primaryToken);
+        }
       },
     },
   });
 
-  const closeBtn = createElement('button', {
-    className: 'welcome-dialog__btn welcome-dialog__btn--ghost',
-    text: 'Close',
-    attributes: { type: 'button' },
-    events: {
-      click: () => modal.hide(),
-    },
+  const actionButtons: HTMLElement[] = [playLink, copyBtn];
+  const shouldHideProfile = Boolean(callbacks.hideProfileButton) || isProfileRouteActive();
+
+  if (!shouldHideProfile && callbacks.onOpenProfile) {
+    actionButtons.push(
+      createElement('button', {
+        className: 'welcome-dialog__btn welcome-dialog__btn--secondary',
+        text: 'View tokens in profile',
+        attributes: { type: 'button' },
+        events: {
+          click: () => {
+            modal.hide();
+            callbacks.onOpenProfile?.();
+          },
+        },
+      }),
+    );
+  }
+
+  actionButtons.push(
+    createElement('button', {
+      className: 'welcome-dialog__btn welcome-dialog__btn--ghost',
+      text: 'Close',
+      attributes: { type: 'button' },
+      events: {
+        click: () => modal.hide(),
+      },
+    }),
+  );
+
+  const scrollArea = createElement('div', {
+    className: 'welcome-dialog__scroll',
+    children: [
+      ...(pictureEl ? [pictureEl] : []),
+      createElement('div', {
+        className: 'welcome-dialog__body',
+        children: [
+          createElement('p', {
+            className: 'welcome-dialog__issued-line',
+            text: formatIssuedHeadline(summary.quantity, summary.gameTitle),
+          }),
+          details,
+        ],
+      }),
+    ],
   });
 
-  const actions = createElement('div', {
+  const actionsBar = createElement('div', {
     className: 'welcome-dialog__actions',
-    children: [playLink, profileBtn, closeBtn],
+    children: actionButtons,
   });
 
-  const body = createElement('div', {
-    className: 'welcome-dialog__body',
-    children: [subtitle, details, actions],
+  const root = createElement('div', {
+    className: 'welcome-dialog',
+    children: [scrollArea, actionsBar],
   });
 
-  modal.content.replaceChildren(body);
+  modal.content.replaceChildren(root);
   document.body.append(modal.element);
   modal.show();
 }
