@@ -81,6 +81,13 @@
   }
 }
 
+@media (forced-colors: active) {
+  /* a transparent border becomes visible here: only the current page keeps its underline */
+  .header__nav-link:not([aria-current='page']) {
+    border-bottom-style: none;
+  }
+}
+
 @media (min-width: 37.5em) {
   .header .brand {
     font-size: var(--body-large);

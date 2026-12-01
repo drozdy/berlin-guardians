@@ -86,3 +86,9 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
+
+@media (forced-colors: active) {
+  .btn--primary {
+    border-width: calc(var(--border-width) * 3);
+  }
+}
