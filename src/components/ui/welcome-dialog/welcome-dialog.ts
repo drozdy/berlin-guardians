@@ -2,6 +2,7 @@
 import { createImage } from '../../../api/products-mapper';
 import { createElement } from '../../../utils/dom';
 import { buildGameLaunchUrl } from '../../../utils/launch-url';
+import { withBase } from '../../../utils/url';
 import { createDialogModal } from '../../modal/modal';
 import { createPicture } from '../picture/picture';
 import './welcome-dialog.css';
@@ -47,6 +48,29 @@ function isProfileRouteActive(): boolean {
   return window.location.pathname.replace(/\/+$/, '').endsWith('/profile');
 }
 
+function buildGamePreview(slug: string, title: string): HTMLElement | null {
+  console.log('welcome summary:', slug);
+  const cleanSlug = slug.trim();
+  if (!cleanSlug) {
+    return null;
+  }
+
+  const rawImage = createImage(cleanSlug, 'hero', title);
+  const imageWithBase =
+    rawImage &&
+    typeof rawImage === 'object' &&
+    'src' in rawImage &&
+    typeof rawImage.src === 'string'
+      ? { ...rawImage, src: withBase(rawImage.src) }
+      : rawImage;
+
+  return createPicture(imageWithBase, {
+    className: 'welcome-dialog__picture',
+    imageClassName: 'welcome-dialog__image',
+    loading: 'eager',
+  });
+}
+
 export function openWelcomeDialog(
   summary: IssuedTicketSummary,
   callbacks: TicketWelcomeDialogCallbacks,
@@ -63,13 +87,7 @@ export function openWelcomeDialog(
     token: summary.primaryToken,
   });
 
-  const pictureEl = summary.gameSlug
-    ? createPicture(createImage(summary.gameSlug, 'card', summary.gameTitle), {
-        className: 'welcome-dialog__picture',
-        imageClassName: 'welcome-dialog__image',
-        loading: 'eager',
-      })
-    : null;
+  const pictureEl = summary.gameSlug ? buildGamePreview(summary.gameSlug, summary.gameTitle) : null;
 
   const details = createElement('div', {
     className: 'welcome-dialog__details',
