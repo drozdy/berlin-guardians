@@ -195,11 +195,11 @@ export class Router {
     event.preventDefault();
 
     const query: URLSearchParams = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) {
+    new FormData(form).forEach((value: FormDataEntryValue, name: string): void => {
       if (typeof value === 'string' && value.trim() !== '') {
         query.append(name, value.trim());
       }
-    }
+    });
 
     // the same search twice should not add a second history entry
     if (
