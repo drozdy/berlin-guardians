@@ -57,13 +57,14 @@ export function createTitle(
   isAvailable: boolean,
   options: ProductCardOptions,
 ): HTMLElement {
+  const linkId: string = `product-${product.slug}-link`;
   const content: HTMLElement | string = isAvailable
     ? createElement('a', {
         className: 'product-card__link',
         text: product.name,
         attributes: {
           href: getProductHref(product.slug, options.route, options.pageQuery),
-          'aria-describedby': getMetaId(product),
+          'aria-labelledby': `${linkId} ${getMetaId(product)}`,
         },
       })
     : product.name;
