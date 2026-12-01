@@ -1,4 +1,4 @@
-// src/services/tickets/purchase-tickets.ts
+// src/services/codes/purchase-tickets.ts
 import type { CodesRecord, SessionToken } from '../../types/codes';
 import type { productsRecord } from '../../types/products';
 import type { UsersRecord } from '../../types/users';

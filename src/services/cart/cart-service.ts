@@ -1,8 +1,8 @@
 // src/services/cart/cart-service.ts
-import type { Product } from '../../types/product';
+import type { productsRecord } from '../../types/products';
 import type { CartsRecord } from '../../types/carts';
 
-export type ProductsProvider = () => readonly Product[] | Promise<readonly Product[]>;
+export type ProductsProvider = () => readonly productsRecord[] | Promise<readonly productsRecord[]>;
 
 export interface CartStore {
   readonly getUserCart: (uid: string) => Promise<readonly CartsRecord[]>;
@@ -11,30 +11,27 @@ export interface CartStore {
 }
 
 export interface HydratedCartItem {
-  readonly product: Product;
+  readonly product: productsRecord;
   readonly quantity: number;
 }
 
 export function createCartService(store: CartStore, getProducts: ProductsProvider) {
   return {
     async loadUserCart(uid: string): Promise<HydratedCartItem[]> {
-      // Await both cart records and products so async API providers work seamlessly.
       const [records, products] = await Promise.all([
         store.getUserCart(uid),
         Promise.resolve(getProducts()),
       ]);
 
-      const bySlug = new Map(products.map((product) => [product.slug, product]));
-      const hydrated: HydratedCartItem[] = [];
+      const bySlug = new Map(
+        products.map((product) => [product.slug.trim().toLowerCase(), product]),
+      );
 
-      for (const record of records) {
-        const product = bySlug.get(record.game_slug);
-        if (product && record.quantity > 0) {
-          hydrated.push({ product, quantity: record.quantity });
-        }
-      }
-
-      return hydrated;
+      // Keep zero-quantity rows until explicitly removed by the user
+      return records.flatMap((record) => {
+        const product = bySlug.get(record.game_slug.trim().toLowerCase());
+        return product ? [{ product, quantity: Math.max(0, record.quantity) }] : [];
+      });
     },
 
     async addItem(uid: string, gameSlug: string, amount = 1): Promise<void> {
@@ -49,15 +46,29 @@ export function createCartService(store: CartStore, getProducts: ProductsProvide
       await store.setItemQuantity(uid, gameSlug, nextQuantity);
     },
 
-    async changeQuantity(uid: string, gameSlug: string, delta: number): Promise<void> {
+    async decreaseItem(uid: string, gameSlug: string, amount = 1): Promise<number> {
+      if (!Number.isInteger(amount) || amount <= 0) {
+        return 0;
+      }
+
       const current = await store.getUserCart(uid);
       const existing = current.find((item) => item.game_slug === gameSlug);
-      const nextQuantity = (existing?.quantity ?? 0) + delta;
+      const nextQuantity = Math.max(0, (existing?.quantity ?? 0) - amount);
 
-      if (nextQuantity <= 0) {
-        await store.removeItem(uid, gameSlug);
+      // Persist zero quantity without deleting the cart item row
+      await store.setItemQuantity(uid, gameSlug, nextQuantity);
+      return nextQuantity;
+    },
+
+    async changeQuantity(uid: string, gameSlug: string, delta: number): Promise<void> {
+      if (delta < 0) {
+        await this.decreaseItem(uid, gameSlug, Math.abs(delta));
         return;
       }
+
+      const current = await store.getUserCart(uid);
+      const existing = current.find((item) => item.game_slug === gameSlug);
+      const nextQuantity = Math.max(0, (existing?.quantity ?? 0) + delta);
 
       await store.setItemQuantity(uid, gameSlug, nextQuantity);
     },

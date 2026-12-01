@@ -47,3 +47,7 @@ export async function fetchProductDetails(
 
   return toProductDetails(document);
 }
+
+export function fetchRawProducts(): Promise<readonly RunQueryDocument[]> {
+  return fetchDocuments();
+}
