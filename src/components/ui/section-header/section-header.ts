@@ -11,15 +11,26 @@ export interface SectionHeaderOptions {
 }
 
 export function createSectionHeader(options: SectionHeaderOptions): HTMLElement {
+  const children: HTMLElement[] = [
+    createElement('h2', {
+      className: 'section__title',
+      text: options.title,
+      attributes: { id: options.id },
+    }),
+  ];
+
+  if (options.link !== undefined) {
+    children.push(
+      createElement('a', {
+        className: 'text-link section-header__link',
+        text: options.link.text,
+        attributes: { href: options.link.href },
+      }),
+    );
+  }
+
   return createElement('header', {
     className: 'section-header',
-    children: [
-      createElement('h2', {
-        className: 'section__title',
-        text: options.title,
-        attributes: { id: options.id },
-      }),
-      // TODO: add <a class="text-link"> if options.link is set)
-    ],
+    children,
   });
 }

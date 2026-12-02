@@ -80,3 +80,10 @@
     display: none;
   }
 }
+
+@media (forced-colors: active) {
+  .mobile-menu__nav .header__nav-link:not([aria-current='page']) {
+    border-inline-start-style: none;
+    padding-inline-start: calc(var(--size-2) + var(--size-05));
+  }
+}

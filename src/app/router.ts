@@ -148,11 +148,14 @@ export class Router {
     const definition: PageDefinition = route ?? this.notFound;
 
     this.view?.destroy?.();
+
+    // A new page opens at its top. Scroll first: the DOM is still "clean",
+    // so this does not force a layout of the new page
+    globalThis.scrollTo({ top: 0, behavior: 'instant' });
+
     this.view = definition.render(location);
     this.outlet.replaceChildren(...this.view.elements);
     document.title = definition.title;
-    // A new page opens at its top
-    globalThis.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   private handleLinkClick(event: MouseEvent): void {
@@ -169,6 +172,43 @@ export class Router {
       return;
     }
     this.navigate({ path, query: url.searchParams });
+  }
+
+  // a search form (role="search", method="get") changes the URL query instead of reloading the page
+  private handleFormSubmit(event: SubmitEvent): void {
+    const form: EventTarget | null = event.target;
+    if (
+      !(form instanceof HTMLFormElement) ||
+      event.defaultPrevented ||
+      form.getAttribute('role') !== 'search'
+    ) {
+      return;
+    }
+
+    const url: URL = new URL(form.action);
+    const path: string | undefined =
+      url.origin === globalThis.location.origin ? toAppPath(url.pathname, BASE_PATH) : undefined;
+    if (path === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const query: URLSearchParams = new URLSearchParams();
+    new FormData(form).forEach((value: FormDataEntryValue, name: string): void => {
+      if (typeof value === 'string' && value.trim() !== '') {
+        query.append(name, value.trim());
+      }
+    });
+
+    // the same search twice should not add a second history entry
+    if (
+      toBrowserUrl(path, query, BASE_PATH) ===
+      `${globalThis.location.pathname}${globalThis.location.search}`
+    ) {
+      return;
+    }
+    this.navigate({ path, query });
   }
 
   public get location(): AppLocation {
@@ -188,8 +228,13 @@ export class Router {
     globalThis.addEventListener('popstate', (): void => {
       this.update();
     });
+
     document.addEventListener('click', (event: MouseEvent): void => {
       this.handleLinkClick(event);
+    });
+
+    document.addEventListener('submit', (event: SubmitEvent): void => {
+      this.handleFormSubmit(event);
     });
     this.update();
   }

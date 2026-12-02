@@ -16,7 +16,7 @@ function pickForHome(products: readonly Product[]): Product[] {
 
 export function renderHomePage(): PageView {
   let isDestroyed = false;
-  let featured: HTMLElement = createFeaturedProductsSection([]);
+  let featured: HTMLElement = createFeaturedProductsSection([], 'loading');
   fetchAllProducts()
     .then((products: readonly Product[]): void => {
       if (isDestroyed) {
@@ -27,7 +27,13 @@ export function renderHomePage(): PageView {
       featured = next;
     })
     .catch((error: unknown): void => {
+      if (isDestroyed) {
+        return;
+      }
       console.error(error);
+      const failed: HTMLElement = createFeaturedProductsSection([], 'error');
+      featured.replaceWith(failed);
+      featured = failed;
     });
 
   return {
