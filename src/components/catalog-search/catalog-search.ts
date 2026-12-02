@@ -24,7 +24,7 @@ export function createCatalogSearch(initial: CatalogSearchState): CatalogSearch 
       id: INPUT_ID,
       type: 'search',
       name: 'q',
-      placeholder: 'Search games…',
+      placeholder: 'Search by name…',
       autocomplete: 'off',
       maxlength: '100',
       enterkeyhint: 'search',
