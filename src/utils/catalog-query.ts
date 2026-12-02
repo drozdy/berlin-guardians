@@ -43,21 +43,25 @@ export function filterByCategory<T extends { readonly category: string }>(
   return category === undefined ? items : items.filter((item: T) => item.category === category);
 }
 
-export function filterBySearch<
-  T extends { readonly name: string; readonly shortDescription: string },
->(items: readonly T[], search: string | undefined): readonly T[] {
+const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
+export function filterBySearch<T extends { readonly name: string }>(
+  items: readonly T[],
+  search: string | undefined,
+): readonly T[] {
   if (search === undefined) {
     return items;
   }
 
   const words: string[] = search
     .toLowerCase()
-    .split(/\s+/)
+    .split(WORD_SPLIT)
     .filter((word: string) => word !== '');
 
   return items.filter((item: T): boolean => {
-    const text: string = `${item.name} ${item.shortDescription}`.toLowerCase();
+    const nameWords: string[] = item.name.toLowerCase().split(WORD_SPLIT);
 
-    return words.every((word: string): boolean => text.includes(word));
+    return words.every((word: string): boolean =>
+      nameWords.some((nameWord: string): boolean => nameWord.startsWith(word)),
+    );
   });
 }
