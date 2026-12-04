@@ -55,7 +55,8 @@ export async function ensureGame(slugOrId: string): Promise<productsRecord | nul
   const promise = (async (): Promise<productsRecord | null> => {
     try {
       const doc = await fetchGameDocumentById(normalizedKey);
-      if (!doc) {
+
+      if (!doc?.name && !doc?.fields) {
         return null;
       }
 
